@@ -5,7 +5,7 @@ abstract: "Interfaz de chat para modelos de IA locales con Ollama: búsqueda web
 type: software
 authors:
   - name: "Aquaruis Canel"
-version: "1.0.0"
+version: "2.0.0"
 license: MIT
 keywords:
   - ollama

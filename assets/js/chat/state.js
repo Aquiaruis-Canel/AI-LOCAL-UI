@@ -29,6 +29,18 @@ const MODES = {
 function applyMode() {
   $('temp').value = MODES[$('mode').value].temp;
   localStorage.setItem('mode', $('mode').value);
+  onOptChange();
+}
+// Contexto y temperatura: cada chat guarda los suyos (c.opts); los predeterminados (localStorage) se usan en chats sin ajustes propios
+const OPT_IDS = ['ctx', 'temp'];
+function applyChatOpts(c) {
+  OPT_IDS.forEach(id => { const v = c?.opts?.[id] ?? localStorage.getItem('def_' + id); if (v !== null && v !== undefined) $(id).value = v; });
+}
+function onOptChange() {
+  const c = getChat();
+  if (!c || !c.messages) return;
+  c.opts = { ...c.opts, ctx: +$('ctx').value, temp: +$('temp').value };
+  save();
 }
 let genMode = false;
 const modelIsVision = name => (modelCaps[name] || []).includes('vision');
@@ -49,7 +61,8 @@ let saving = Promise.resolve();
 let searchIds = null;
 // El prompt de sistema viaja como primer mensaje especial (sys) para no cambiar la estructura de la base de datos
 // …y la carpeta del proyecto conectada al chat viaja en ese mismo mensaje especial
-const withSys = c => c.system || c.folder ? [{ role: 'system', sys: true, content: c.system || '', ...(c.folder ? { folder: c.folder } : {}) }, ...c.messages] : c.messages;
+// …y los ajustes propios del chat (contexto y temperatura) también
+const withSys = c => c.system || c.folder || c.opts ? [{ role: 'system', sys: true, content: c.system || '', ...(c.folder ? { folder: c.folder } : {}), ...(c.opts ? { opts: c.opts } : {}) }, ...c.messages] : c.messages;
 const persist = c => {
   if (!c || !c.messages || !c.messages.length) return;
   const body = JSON.stringify({ id: c.id, title: c.title, messages: withSys(c) });
@@ -67,6 +80,6 @@ const save = () => {
 };
 async function loadMessages(c) {
   const msgs = (await dbApi('db_get', {}, '&id=' + encodeURIComponent(c.id))).messages || [];
-  if (msgs[0]?.sys) { c.system = msgs[0].content; c.folder = msgs[0].folder || null; msgs.shift(); }
+  if (msgs[0]?.sys) { c.system = msgs[0].content; c.folder = msgs[0].folder || null; c.opts = msgs[0].opts || null; msgs.shift(); }
   c.messages = msgs;
 }

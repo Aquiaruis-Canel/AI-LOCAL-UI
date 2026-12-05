@@ -1,12 +1,14 @@
 # Arquitectura
 
+[English](en/architecture.md) · **Español**
+
 Local AI UI es una aplicación web clásica (HTML + JavaScript sin framework + PHP) que habla con **Ollama** en el mismo PC.
 Funciona de dos maneras con el mismo código:
 
 | Modo | Servidor web | Ventana | Datos |
 | --- | --- | --- | --- |
 | **XAMPP** (desarrollo) | Apache + PHP de XAMPP | Cualquier navegador | `data/ia_local.sqlite` y `galeria/` dentro del proyecto |
-| **App de escritorio** (`.exe`) | PHP portátil (`php -S`) + `desktop/router.php` | Electron | `%APPDATA%\Local AI UI\data` |
+| **App de escritorio** (`.exe`) | PHP portátil (varios `php -S` detrás de un proxy de Node) + `desktop/router.php` | Electron | `%APPDATA%\Local AI UI\data` (Linux: `~/.config/Local AI UI/data`) |
 
 ## Visión general
 
@@ -116,6 +118,6 @@ Cada paso opcional se explica en [funciones.md](funciones.md).
 | Un archivo por tema en `assets/js/chat/` | Archivos pequeños y fáciles de localizar, sin necesidad de herramientas de build. |
 | SQLite en vez de MySQL | Un solo archivo, sin servidor: imprescindible para el `.exe`. Para traer los datos antiguos está `server/tools/importar-mysql.php`. |
 | Librerías en `assets/vendor/` | Funcionar sin internet y que el `.exe` no dependa de un CDN. |
-| PHP integrado (`php -S`) en el `.exe` | Evita empaquetar Apache. Contrapartida: en Windows atiende una petición a la vez. |
+| PHP integrado (`php -S`) en el `.exe` | Evita empaquetar Apache. Como cada `php -S` atiende una petición a la vez (en Windows no admite `PHP_CLI_SERVER_WORKERS`), se arrancan 4 y Electron reparte las peticiones entre ellos: así una descarga de modelo o una respuesta larga no bloquean lo demás. |
 | La IA no escribe en la carpeta del proyecto | Los modelos locales se equivocan más; la lectura es útil y no tiene riesgo. |
 | Ediciones BUSCAR/REEMPLAZAR en texto | Funcionan con cualquier modelo (no requieren *tool calling*) y ahorran tokens frente a reescribir el archivo. |

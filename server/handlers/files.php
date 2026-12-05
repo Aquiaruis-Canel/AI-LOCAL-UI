@@ -157,6 +157,52 @@ if (strpos($action, 'fs_') === 0) {
             echo json_encode(['result' => $txt, 'summary' => "Buscó «{$q}»" . ' (' . count($hits) . ' resultado' . (count($hits) === 1 ? '' : 's') . ($loose ? ', por palabras' : '') . ')'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             break;
         }
+        case 'fs_run': { // ejecuta Python dentro de la carpeta (el navegador pide confirmación al usuario antes de llamar aquí)
+            // Ejecuta programas: además de solo-localhost exige X-IA-Local (otra página web no puede pedirlo a escondidas) y host local
+            $host = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+            if (($_SERVER['HTTP_X_IA_LOCAL'] ?? '') !== '1' || !in_array($host, ['127.0.0.1', 'localhost', '[::1]'], true)) fs_fail(403, 'Ejecutar Python solo se permite desde la propia app en este PC');
+            $win = stripos(PHP_OS, 'WIN') === 0;
+            $q = fn($a) => preg_match('/^[A-Za-z0-9_.:\/\\=@+-]+$/', $a) ? $a : ($win ? '"' . str_replace('"', '\\"', $a) . '"' : escapeshellarg($a));
+            $code = (string)($in['code'] ?? ''); $script = (string)($in['script'] ?? '');
+            $args = array_map('strval', is_array($in['args'] ?? null) ? array_slice($in['args'], 0, 20) : []);
+            if ($script !== '') {
+                $abs = fs_path($root, $script);
+                if (!is_file($abs) || strtolower(pathinfo($abs, PATHINFO_EXTENSION)) !== 'py') fs_fail(400, 'El script debe ser un archivo .py de la carpeta: ' . $script);
+                $target = $q($abs); $what = fs_rel($root, $abs);
+            } elseif (trim($code) !== '') {
+                if (strlen($code) > 100000) fs_fail(400, 'Código demasiado largo');
+                $target = '-'; $what = 'código';
+            } else fs_fail(400, 'Indica «script» (archivo .py) o «code»');
+            $timeout = max(1, min(120, (int)($in['timeout'] ?? 30)));
+            $cands = getenv('IA_LOCAL_PYTHON') ? [getenv('IA_LOCAL_PYTHON')] : ($win ? ['python', 'py -3'] : ['python3', 'python']);
+            $env = getenv(); $env['PYTHONIOENCODING'] = 'utf-8'; $env['PYTHONDONTWRITEBYTECODE'] = '1';
+            $nul = $win ? 'NUL' : '/dev/null'; $out = ''; $exit = null; $timedOut = false; $started = false;
+            foreach ($cands as $py) {
+                $p = @proc_open("$py -u $target " . implode(' ', array_map($q, $args)), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, $env);
+                if (!is_resource($p)) continue;
+                $pid = proc_get_status($p)['pid'];
+                fwrite($pipes[0], $target === '-' ? $code : ''); fclose($pipes[0]);
+                stream_set_blocking($pipes[1], false); stream_set_blocking($pipes[2], false);
+                $deadline = microtime(true) + $timeout;
+                while (true) {
+                    $st = proc_get_status($p);
+                    foreach ([1, 2] as $i) { $d = (string)fread($pipes[$i], 65536); if ($d !== '' && strlen($out) < 40000) $out .= ($i === 2 && $out !== '' && substr($out, -1) !== "\n" ? "\n" : '') . $d; }
+                    if (!$st['running']) { foreach ([1, 2] as $i) $out .= (string)stream_get_contents($pipes[$i]); $exit = $st['exitcode']; break; }
+                    if (microtime(true) > $deadline) { $timedOut = true; break; }
+                    usleep(50000);
+                }
+                if ($timedOut) { if ($win) @exec('taskkill /T /F /PID ' . (int)$pid . ' 2>NUL'); else @proc_terminate($p, 9); }
+                @fclose($pipes[1]); @fclose($pipes[2]); $rc = @proc_close($p);
+                if ($exit === null || $exit < 0) $exit = $rc;
+                if (!$timedOut && ($exit === 127 || ($exit === 9009 && $win) || ($exit === 1 && $win && preg_match('/no se reconoce|is not recognized|Python was not found/i', $out)))) { $out = ''; $exit = null; continue; } // este intérprete no existe: prueba el siguiente
+                $started = true; break;
+            }
+            if (!$started) fs_fail(500, 'No se encontró Python en este PC (instálalo, o define la variable IA_LOCAL_PYTHON con su ruta)');
+            $out = mb_strcut(trim($out), 0, 20000, 'UTF-8');
+            $txt = ($timedOut ? "⚠ Se detuvo por pasar el límite de {$timeout} s.\n" : "Código de salida: $exit\n") . ($out !== '' ? $out : '(sin salida)');
+            echo json_encode(['result' => $txt, 'summary' => ($timedOut ? 'Python agotó el tiempo: ' : 'Ejecutó ') . $what . ($timedOut ? '' : " (salida $exit)"), 'error' => $timedOut || $exit !== 0], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            break;
+        }
         default:
             fs_fail(400, 'Acción desconocida');
     }

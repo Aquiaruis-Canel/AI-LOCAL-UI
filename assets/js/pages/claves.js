@@ -29,13 +29,28 @@ async function loadKeys() {
     tb.innerHTML = '';
     j.keys.forEach(k => {
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${esc(k.name)}</td><td><code>${esc(k.prefix)}</code></td><td class="mcell"></td><td>${+k.web_search ? '<span class="kbadge">web</span>' : '—'}</td><td>${fmt(k.created)}</td><td>${fmt(k.last_used)}</td><td>${k.uses}</td><td></td>`;
+      tr.innerHTML = `<td>${esc(k.name)}</td><td><code>${esc(k.prefix)}</code></td><td class="mcell"></td><td class="ocell"></td><td>${+k.web_search ? '<span class="kbadge">web</span>' : '—'}</td><td>${fmt(k.created)}</td><td>${fmt(k.last_used)}</td><td>${k.uses}</td><td></td>`;
       const ms = document.createElement('select');
       fillModelSelect(ms, k.model);
       ms.onchange = async () => { // cambiar el modelo asignado a una clave existente
-        try { await api('key_update', { id: +k.id, model: ms.value }); } catch (e) { alert(e.message); loadKeys(); }
+        try { await api('key_update', { id: +k.id, model: ms.value }); loadKeys(); } catch (e) { alert(e.message); loadKeys(); }
       };
       tr.querySelector('.mcell').append(ms);
+      // Opciones: forzar el modelo asignado y respuesta siempre en JSON
+      const opt = (field, label, title, disabled) => {
+        const l = document.createElement('label');
+        l.className = 'kopt'; l.title = title;
+        const c = document.createElement('input');
+        c.type = 'checkbox'; c.checked = !!+k[field]; c.disabled = disabled;
+        c.onchange = async () => {
+          try { await api('key_update', { id: +k.id, [field]: c.checked }); } catch (e) { alert(e.message); loadKeys(); }
+        };
+        l.append(c, ' ', label);
+        return l;
+      };
+      tr.querySelector('.ocell').append(
+        opt('force_model', 'Forzar modelo', 'Usar siempre el modelo asignado, aunque el programa pida otro', !k.model),
+        opt('json_mode', 'JSON', 'Responder siempre con un objeto JSON válido', false));
       const b = document.createElement('button');
       b.className = 'hbtn'; b.textContent = 'Revocar';
       b.onclick = async () => {
@@ -57,7 +72,8 @@ document.addEventListener('langchange', loadKeys); // las fechas dependen del id
 
 $('keyCreate').onclick = async () => {
   try {
-    const j = await api('key_create', { name: $('keyName').value, web_search: $('keyWeb').checked, model: $('keyModel').value });
+    const j = await api('key_create', { name: $('keyName').value, web_search: $('keyWeb').checked, model: $('keyModel').value,
+      force_model: $('keyForce').checked, json_mode: $('keyJson').checked });
     $('newKeyVal').textContent = j.key;
     $('newKey').hidden = false;
     $('tKey').value = j.key;
@@ -68,6 +84,10 @@ $('keyCreate').onclick = async () => {
     loadKeys();
   } catch (e) { alert(t(e.message)); }
 };
+// «Usar siempre este modelo» solo tiene sentido con un modelo asignado
+const syncForce = () => { $('keyForce').disabled = !$('keyModel').value; if ($('keyForce').disabled) $('keyForce').checked = false; };
+$('keyModel').addEventListener('change', syncForce);
+
 $('copyKey').onclick = async () => {
   try { await navigator.clipboard.writeText($('newKeyVal').textContent); $('copyKey').textContent = '✔ Copiada'; }
   catch (e) { $('copyKey').textContent = 'Selecciona y copia a mano'; }
@@ -186,6 +206,7 @@ async function loadModels() {
     installed = (j.models || []).map(m => m.name);
   } catch (e) { installed = []; /* Ollama apagado: solo se pierde la lista de modelos */ }
   fillModelSelect($('keyModel'), $('keyModel').value);
+  syncForce();
   fillTestModels();
 }
 

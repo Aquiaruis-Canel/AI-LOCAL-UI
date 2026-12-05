@@ -1,5 +1,7 @@
 # Cómo funciona cada función
 
+[English](en/features.md) · **Español**
+
 Explicación por dentro de las funciones principales: qué archivos intervienen, en qué orden y por qué están hechas así.
 
 - [Conversación y streaming](#conversación-y-streaming)
@@ -241,3 +243,47 @@ OpenVINO, LCM-LoRA) y guarda cada imagen en la biblioteca.
 | Atajos: Alt+N chat nuevo · Ctrl+B barra lateral · Ctrl+, configuraciones · Ctrl+K buscar · Esc cierra el panel | `actions.js`, `code-panel.js` |
 | Gestor de modelos: comprobar actualizaciones y descargar con progreso | `models.js` + `check_updates`, `pull` |
 | Consola de API keys: crear, asignar modelo, revocar, configurar el buscador del servidor y probar la API | `claves.html`, `pages/claves.js` |
+
+## Comandos con «/»
+
+**Archivos:** `commands.js`, `send.js` (`runCommand` al principio de `send()`), `server/handlers/models.php` (`show`, `create_model`).
+
+Al escribir `/` en el cuadro de mensaje aparece un menú que se filtra con lo escrito (↑↓ para moverse, Tab o Enter para elegir, Esc para cerrar).
+Los comandos **no se envían a la IA**: los ejecuta la propia interfaz y muestra el resultado como una nota local que no se guarda.
+
+| Comando | Qué hace |
+| --- | --- |
+| `/set parameter <nombre> <valor>` | `num_ctx` y `temperature` cambian los campos de Configuraciones; `top_p`, `top_k`, `repeat_penalty`, `num_predict` y `seed` se guardan en el chat (`c.opts.extra`) y viajan en cada petición |
+| `/set system <texto>` | Cambia el prompt de sistema de este chat |
+| `/save <nombre>` | Crea un modelo nuevo con `/api/create` (`from` = modelo actual, con los parámetros y el prompt de sistema del chat), recarga la lista y lo selecciona |
+| `/load <modelo>` · `/list` · `/show info` | Cambiar de modelo, listar los instalados, ver detalles del actual |
+| `/clear` · `/bye` | Empezar un chat nuevo |
+| `/help` | Lista los comandos |
+
+Un texto que empieza por `/` pero no es un comando conocido se envía como mensaje normal.
+
+## Ajustes por chat y título
+
+El contexto y la temperatura se guardan **dentro del chat** (en el mensaje especial `sys`, campo `opts`) y se restauran al abrirlo.
+«Usar como predeterminado» (Configuraciones) los guarda en `localStorage` (`def_ctx`, `def_temp`) para los chats nuevos.
+El título del chat se genera tras la primera respuesta con una llamada corta al modelo (`autoTitle` en `memory.js`); mientras tanto se ve el inicio del mensaje, y si renombras el chat antes no se pisa.
+
+## Servidores MCP
+
+**Archivos:** `mcp.js`, `server/handlers/mcp.php`, `folder.js` (despacho de herramientas `mcp__…`).
+
+La configuración (formato Claude Desktop: `{"mcpServers": {"nombre": {"command", "args", "env"} | {"url", "headers"}}}`) se guarda en `data/mcp.json`.
+«Guardar y cargar herramientas» arranca cada servidor, pide `tools/list` y guarda la lista en el navegador. Si el modelo admite herramientas, se le ofrecen junto con las de la carpeta con el nombre `mcp__servidor__herramienta`.
+Si el modelo escribe la llamada como texto JSON en vez de usar `tool_calls`, la interfaz la detecta y la ejecuta igualmente; los parámetros que la herramienta no declara se descartan.
+
+Seguridad: como ejecuta programas, solo atiende a `127.0.0.1`/`localhost` y exige la cabecera `X-IA-Local: 1`. Los comandos salen únicamente de lo guardado, nunca de la petición de una llamada.
+Limitación: cada llamada arranca y cierra el servidor (sin procesos persistentes).
+
+## Python en la carpeta
+
+**Archivos:** `folder.js` (herramienta `run_python`, confirmación), `server/handlers/files.php` (`fs_run`).
+
+Con una carpeta conectada, la IA recibe `run_python` (`script` = archivo `.py` de la carpeta, o `code` = programa completo). Cada ejecución pide confirmación mostrando el código,
+corre con la carpeta como directorio de trabajo, tiene un límite de 30 s y su salida se corta a 20 000 caracteres; se ve en el desplegable de consultas del chat.
+Busca `python3`/`python` (Linux/macOS) o `python`/`py -3` (Windows); se puede fijar con la variable `IA_LOCAL_PYTHON`. Se desactiva en Configuraciones.
+El código **puede modificar archivos** de la carpeta: revísalo antes de aceptar.

@@ -29,6 +29,17 @@ const FOLDER_TOOLS = [
       path: { type: 'string', description: 'Subcarpeta o archivo donde buscar (por defecto todo el proyecto)' },
     }, required: ['query'] } } },
 ];
+// Ejecución de Python dentro de la carpeta (el usuario confirma cada vez). Se puede desactivar en Configuraciones.
+const pyOn = () => localStorage.getItem('pyOn') !== '0';
+const PY_TOOL = { type: 'function', function: {
+  name: 'run_python',
+  description: 'Ejecuta Python dentro de la carpeta del proyecto (es el directorio de trabajo) y devuelve lo que imprime. Es la ÚNICA forma de crear o cambiar archivos: pasa en "code" el programa completo (si hay que crear un archivo, hazlo con open(...).write(...) dentro del código). Para ejecutar un archivo .py que ya existe pasa "script". Ejemplo: {"code": "for i in range(1, 6):\\n    print(i)"}. Límite de 30 s; el usuario confirma cada ejecución.',
+  parameters: { type: 'object', properties: {
+    script: { type: 'string', description: 'Ruta relativa de un archivo .py, por ejemplo tools/limpiar.py' },
+    code: { type: 'string', description: 'Código Python a ejecutar (si no usas script)' },
+    args: { type: 'array', items: { type: 'string' }, description: 'Argumentos de línea de comandos' },
+  }, required: [] } } };
+const folderTools = () => [...FOLDER_TOOLS, ...(pyOn() ? [PY_TOOL] : [])];
 const TOOL_ACTION = { list_files: 'fs_list', read_file: 'fs_read', search: 'fs_search' };
 
 // ¿El modelo admite herramientas? (si Ollama no informó sus capacidades, se intenta)
@@ -39,7 +50,8 @@ const folderSys = (c, tree) => `[Carpeta del proyecto]\nTienes acceso de SOLO LE
   'search busca texto literal dentro del código: usa una palabra o identificador corto que aparecería en el código (por ejemplo port, DB_HOST, login, function guardar), no frases ni preguntas. ' +
   'Si una búsqueda no encuentra nada, no te rindas: mira la estructura de abajo y abre con read_file los archivos cuyo nombre parezca relacionado (config, settings, .env, README…). ' +
   'Lee los archivos antes de hablar de su contenido: no inventes nombres, rutas ni código que no hayas visto. Cita los archivos como ruta:línea. ' +
-  'No puedes crear ni modificar archivos: si hace falta un cambio, muéstralo como código en tu respuesta.' +
+  (pyOn() ? 'Puedes ejecutar Python con run_python pasando el programa completo en el parámetro code (no hay otra herramienta para crear archivos: escríbelos desde el código con open()); el usuario confirma cada vez: úsalo para probar o calcular, y recuerda que el código puede modificar archivos del proyecto. Si el usuario rechaza, no insistas.'
+    : 'No puedes crear ni modificar archivos: si hace falta un cambio, muéstralo como código en tu respuesta.') +
   (tree ? `\n\nEstructura de la carpeta (archivos y tamaños):\n${tree}` : '');
 
 // Mapa inicial de la carpeta (2 niveles) para el prompt de sistema: así el modelo sabe desde el principio qué archivos hay
@@ -56,6 +68,22 @@ async function runTool(c, call, signal) {
   const name = call.function?.name || '';
   let args = call.function?.arguments || {};
   if (typeof args === 'string') { try { args = JSON.parse(args); } catch (_) { args = {}; } }
+  if (name.startsWith('mcp__')) return runMcpTool(call, signal);
+  if (name === 'run_python') {
+    if (!pyOn()) return { result: 'La ejecución de Python está desactivada por el usuario.', summary: 'Python desactivado', error: true };
+    if (!args.script && !String(args.code || '').trim()) return { result: 'Falta el código. Vuelve a llamar a run_python pasando el programa completo en "code", por ejemplo {"code": "print(1 + 1)"}. No existe otra herramienta para crear archivos: escríbelos desde ese código con open().', summary: 'run_python sin código', error: true };
+    const shown = args.script ? `el script ${args.script}` : 'este código';
+    const body = args.script ? '' : '\n\n' + String(args.code || '').slice(0, 1500);
+    if (!confirm(`La IA quiere ejecutar ${shown} en la carpeta «${c.folder.name}».${args.args?.length ? '\nArgumentos: ' + args.args.join(' ') : ''}${body}\n\n¿Permitir?`))
+      return { result: 'El usuario rechazó la ejecución.', summary: 'Ejecución rechazada', error: true };
+    try {
+      const j = await dbApi('fs_run', { method: 'POST', headers: MCP_HDR, signal, body: JSON.stringify({ script: args.script, code: args.code, args: args.args, root: c.folder.root }) });
+      return { result: j.result, summary: j.summary, error: !!j.error, py: true };
+    } catch (e) {
+      if (signal.aborted) throw e;
+      return { result: 'Error: ' + e.message, summary: e.message, error: true, py: true };
+    }
+  }
   const act = TOOL_ACTION[name];
   if (!act) return { result: `Herramienta desconocida: ${name}. Usa list_files, read_file o search.`, summary: name, error: true };
   try {
@@ -70,8 +98,8 @@ async function runTool(c, call, signal) {
 // Registro de consultas encima de la respuesta
 function toolLogHTML(m) {
   const n = m.tools.length;
-  return `<details class="toollog"${controller && !m.content ? ' open' : ''}><summary>${ic('folder-open')}<span>${n} ${n === 1 ? 'consulta' : 'consultas'} a la carpeta</span></summary>` +
-    m.tools.map(x => `<div${x.error ? ' class="bad"' : ''}>${ic(x.error ? 'triangle-alert' : /^Ley/.test(x.summary) ? 'file-code' : /^Busc/.test(x.summary) ? 'search' : 'folder')}<span>${esc(x.summary.replace(/^⚠ /, ''))}</span></div>`).join('') + '</details>';
+  return `<details class="toollog"${controller && !m.content ? ' open' : ''}><summary>${ic('folder-open')}<span>${n} ${n === 1 ? 'consulta' : 'consultas'} ${m.tools.every(x => x.mcp) ? 'a herramientas' : 'a la carpeta'}</span></summary>` +
+    m.tools.map(x => `<div${x.error ? ' class="bad"' : ''}>${ic(x.error ? 'triangle-alert' : /^Ley/.test(x.summary) ? 'file-code' : /^Busc/.test(x.summary) ? 'search' : 'folder')}<span>${esc(x.summary.replace(/^⚠ /, ''))}${x.detail ? `<br><small class="muted">${esc(x.detail)}</small>` : ''}</span></div>`).join('') + '</details>';
 }
 
 // ---- Barra de la carpeta (debajo del modelo) ----
@@ -81,7 +109,7 @@ function updateFolderBar() {
   bar.hidden = false; $('folderBtn').classList.add('on');
   $('folderName').textContent = c.folder.name;
   $('folderName').title = c.folder.root;
-  $('folderInfo').textContent = `${c.folder.files} archivos · solo lectura`;
+  $('folderInfo').textContent = `${c.folder.files} archivos · ${pyOn() ? 'lectura + Python con confirmación' : 'solo lectura'}`;
   const m = modelFor(c);
   $('folderWarn').hidden = toolsOk(m);
   $('folderWarn').innerHTML = ic('triangle-alert') + `<span>${esc(m)} no admite herramientas: elige un modelo marcado con «herramientas»</span>`;

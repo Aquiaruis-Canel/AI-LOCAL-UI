@@ -2,22 +2,25 @@
 
 **English** · [Español](../escritorio.md)
 
-The `desktop/` folder turns the project into a Windows program that **doesn't need XAMPP**: it carries its own PHP and
+The `desktop/` folder turns the project into a Windows or Linux program that **doesn't need XAMPP**: it carries its own PHP and
 opens the interface in an Electron window.
 
 ```
 desktop/
 ├── package.json           Electron, electron-builder and the packaging configuration
-├── main.js                Main process: starts PHP, opens the window, menus, Ollama
+├── main.js                Main process: starts the PHP servers and the proxy, opens the window, menus, Ollama
 ├── preload.js             Safe bridge to the page: prompt(), folder picker
 ├── prompt.html            Small window that replaces prompt() (Electron doesn't implement it)
 ├── prompt-preload.js      That small window's bridge
 ├── router.php             php -S router: plays the role of Apache and the .htaccess files
-├── php.ini                Portable PHP configuration (extensions, limits, no buffering)
+├── php.ini                Windows portable PHP configuration (extensions, limits, no buffering)
 ├── build/icon.png         App icon (512×512)
-├── preparar-php.ps1       Downloads PHP 8.3 for Windows and cacert.pem
-├── construir.bat          Builds the installer and the portable version
-├── probar.bat             Opens the app without packaging (to test changes)
+├── preparar-php.ps1       Downloads PHP 8.3 for Windows and cacert.pem (into desktop/php)
+├── preparar-php.sh        Downloads static PHP 8.3 for Linux and cacert.pem (into desktop/php-linux)
+├── construir.bat          Windows: builds the installer and the portable version
+├── construir.sh           Linux: builds the AppImage and the .tar.gz
+├── construir-linux.bat    Windows: runs construir.sh inside Docker
+├── probar.bat · probar.sh Opens the app without packaging (to test changes)
 └── importar-mysql.bat     Brings in the data from the XAMPP/MySQL version
 ```
 
@@ -28,14 +31,15 @@ Script names are in Spanish: *construir* = build, *probar* = test, *preparar* = 
 ```mermaid
 sequenceDiagram
     participant E as Electron (main.js)
-    participant P as php.exe -S 127.0.0.1:8765
+    participant P as 4 × php.exe -S (internal ports)
     participant W as Window
     participant O as Ollama
     E->>E: Single-instance lock
-    E->>P: spawn with php.ini, router.php and IA_LOCAL_DATA
+    E->>P: spawn each PHP with php.ini, router.php and IA_LOCAL_DATA
     loop up to 15 s
-        E->>P: GET /index.html
+        E->>P: GET /index.html (on each one)
     end
+    E->>E: Node proxy on 127.0.0.1:8765
     E->>W: loadURL(http://127.0.0.1:8765/)
     W->>E: did-finish-load
     E->>O: GET /api/version
@@ -48,14 +52,24 @@ sequenceDiagram
 ```
 
 1. **Single copy:** if one is already open, it's brought to the front.
-2. **PHP:** `php.exe` from `resources/php` (or `desktop/php` when not packaged) with:
-   - `-c php.ini` and, with absolute paths, `extension_dir`, `curl.cainfo` and `openssl.cafile` (the program folder may contain spaces);
-   - `-S 127.0.0.1:<port> -t <web> router.php`;
+2. **PHP:** **4 copies** of `php.exe` from `resources/php` (or `desktop/php` when not packaged) are started, each on a free
+   internal port, with:
+   - on Windows, `-c php.ini` and, with absolute paths, `extension_dir`, `curl.cainfo` and `openssl.cafile` (the program folder may
+     contain spaces); on Linux, the same settings as `-d` (see [Linux](#linux));
+   - `-S 127.0.0.1:<internal port> -t <web> router.php`;
    - the environment variables `IA_LOCAL_DATA` (data folder) and `IA_LOCAL_OLLAMA`.
-3. **Port:** 8765, fixed so the API URL doesn't change. If it's taken, a random free one is used.
+
+   Why several? `php -S` handles **one request at a time** and on Windows it doesn't support `PHP_CLI_SERVER_WORKERS`. With a single PHP,
+   while a model was downloading (or a long answer was being generated) everything else waited in line, and the download also waited
+   for any other request to finish. The number can be changed with the `IA_LOCAL_WORKERS` variable (1–16).
+3. **Proxy:** a small Node HTTP server (in `main.js`) listens on the app's port and passes each request to the PHP with the fewest
+   requests in progress. It doesn't buffer anything: each chunk of a streaming answer goes out as soon as it arrives. If the page cuts
+   the request (Stop, Cancel), the PHP request is cut too. If a PHP crashes, it's restarted automatically.
+4. **Port:** 8765, fixed so the API URL doesn't change. If it's taken, a random free one is used.
    It can be changed with the `IA_LOCAL_PORT` environment variable.
-4. **Log:** PHP's output goes to `%APPDATA%\Local AI UI\php.log`, which rotates past 5 MB. If PHP exits on its own, a notice appears.
-5. **On exit:** every Ollama model is unloaded from memory (4 s at most) and PHP is stopped. Ollama stays open.
+5. **Log:** the PHP servers' output goes to `%APPDATA%\Local AI UI\php.log`, which rotates past 5 MB. If a PHP exits more than
+   10 times in a minute, a notice appears.
+6. **On exit:** every Ollama model is unloaded from memory (4 s at most) and the PHP servers are stopped. Ollama stays open.
 
 ## Paths
 
@@ -66,6 +80,8 @@ sequenceDiagram
 | `router.php`, `php.ini` | `desktop\` | `resources\` |
 | Data (SQLite, gallery) | `%APPDATA%\Local AI UI\data` | same |
 | PHP log | `%APPDATA%\Local AI UI\php.log` | same |
+
+On Linux, PHP is in `resources/php` (or `desktop/php-linux` when not packaged) and the data and log are in `~/.config/Local AI UI/`.
 
 The **Archivo** (File) menu (shown with the Alt key) opens the data folder and the log, and copies the API URL.
 
@@ -88,7 +104,7 @@ The **Archivo** (File) menu (shown with the Alt key) opens the data folder and t
 - External links open in the system browser (`setWindowOpenHandler`, `will-navigate`). Only `about:blank` windows
   are allowed (PDF export).
 - Frames (the code panel preview) can't navigate to any website (`will-frame-navigate`).
-- PHP only listens on `127.0.0.1`: other computers on the network can't connect.
+- The proxy and the PHP servers only listen on `127.0.0.1`: other computers on the network can't connect.
 
 ## Building
 
@@ -114,7 +130,7 @@ Output in `desktop\dist`:
 | `win-unpacked\` | The uncompressed app (`Local AI UI.exe` + resources). It can be zipped and distributed that way. |
 
 What goes into the package (`build.extraResources` in `package.json`): the whole project folder into `resources\web`
-**except** `desktop/`, `data/`, `galeria/`, `searxng/`, `docs/`, `.git`, `*.sqlite*`, `limpiar.bat`, `.gitignore`, `README.md`,
+**except** `desktop/`, `data/`, `galeria/`, `searxng/`, `docs/`, `.git`, `*.sqlite*`, `limpiar.bat`, `.gitignore`, `.gitattributes`, `README.md`,
 `README.es.md` and `CITATION.cff`; plus `php/`, `router.php` and `php.ini`.
 
 To change the program's version, edit `"version"` in `desktop/package.json`.
@@ -126,12 +142,57 @@ To change the program's version, edit `"version"` in `desktop/package.json`.
 | Only `win-unpacked` appears, no installer. In the window: «Cannot create symbolic link… A required privilege is not held by the client» | Turn on Windows **Developer Mode** (Settings → System → For developers) or run `construir.bat` as administrator. |
 | «Falta Node.js» (Node.js missing) | Install Node.js LTS and open a new console. |
 | Error downloading PHP | Download the «VS16 x64 Non Thread Safe» zip from windows.php.net by hand and unzip it into `desktop\php`. |
-| The app opens and says PHP closed | Check `%APPDATA%\Local AI UI\php.log`. |
+| The app opens and says PHP keeps closing | Check `%APPDATA%\Local AI UI\php.log`. |
 | «Windows protected your PC» when opening the program | The program isn't signed: «More info» → «Run anyway». |
+
+## Linux
+
+**Building.** You need x86_64 Linux (or WSL) with Node.js LTS, or Docker:
+
+```bash
+bash desktop/construir.sh     # on Linux or WSL
+```
+
+```bat
+desktop\construir-linux.bat   :: from Windows, with Docker Desktop running (image electronuserland/builder:20)
+```
+
+1. If `desktop/php-linux/php` doesn't exist, `preparar-php.sh` downloads the latest **static** PHP 8.3 from
+   [static-php-cli](https://static-php.dev) (the «common» bundle, which already includes curl, pdo_sqlite, mbstring, openssl, dom and
+   fileinfo) and `cacert.pem` from curl.se, and checks that no extension is missing. That server doesn't publish SHA-256 sums, so the
+   script can't verify them as it does on Windows.
+2. `npm install` and `npm run dist:linux` (`electron-builder --linux AppImage tar.gz --x64`).
+
+`construir-linux.bat` keeps the Linux `node_modules` in a separate Docker volume, so it doesn't overwrite the Windows Electron that
+`probar.bat` uses. Building from WSL on the Windows folder (`/mnt/e/…`) would overwrite it: run `npm install` again on Windows afterwards.
+
+Output in `desktop/dist`:
+
+| File | What it is |
+| --- | --- |
+| `local-ai-ui-<version>-x86_64.AppImage` | A single file: `chmod +x` and run |
+| `local-ai-ui-<version>-x64.tar.gz` | The app uncompressed (run `local-ai-ui`) |
+| `linux-unpacked/` | The same, not compressed |
+
+**How it uses PHP.** It runs the bundled static PHP with `-n` (no foreign php.ini) and the `php.ini` settings passed as `-d`.
+If it's missing (for example, with `probar.sh` before running `preparar-php.sh`), it uses the system `php` with its own
+configuration. On startup it checks that PHP has the required extensions and, if one is missing, says which package to install
+(`sudo apt install php-cli php-curl php-sqlite3 php-mbstring php-xml` on Debian/Ubuntu).
+
+**Ollama.** If it doesn't answer, the app looks for `ollama` in `/usr/local/bin`, `/usr/bin` and `~/.local/bin` and runs `ollama serve`.
+If you installed it with the official script, it usually already runs as a systemd service.
+
+**Linux problems:**
+
+| Symptom | Fix |
+| --- | --- |
+| The AppImage doesn't open: «dlopen(): error loading libfuse.so.2» | Install FUSE 2 (`sudo apt install libfuse2`, on Ubuntu 24.04 `libfuse2t64`) or run it with `--appimage-extract-and-run`. |
+| «The SUID sandbox helper binary was found, but is not configured correctly» (Ubuntu 24.04 and others with AppArmor) | Run it with `--no-sandbox`. |
+| «A PHP le faltan estas extensiones…» (PHP is missing these extensions) | Install the packages the message lists, or build with `construir.sh` (it bundles its own PHP). |
 
 ## Testing without packaging
 
-`desktop\probar.bat` downloads PHP and Electron if needed and runs `npm start`. Web changes show up with **Ctrl+R**;
+`desktop\probar.bat` (Windows) or `bash desktop/probar.sh` (Linux) downloads PHP and Electron if needed and runs `npm start`. Web changes show up with **Ctrl+R**;
 changes to `main.js` require closing and reopening.
 
 ## Importing data from the MySQL version

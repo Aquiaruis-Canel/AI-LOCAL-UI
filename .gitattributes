@@ -1,0 +1,3 @@
+# Saltos de línea: los .sh siempre LF (si no, bash falla en Linux/Docker) y los .bat siempre CRLF
+*.sh  text eol=lf
+*.bat text eol=crlf

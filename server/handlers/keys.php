@@ -10,7 +10,7 @@ if (strpos($action, 'key_') === 0) {
         $in = json_decode(file_get_contents('php://input'), true) ?: [];
         switch ($action) {
             case 'key_list':
-                $rows = $pdo->query('SELECT id, name, prefix, web_search, model, ' . sql_ts('created_at') . ' AS created, ' . sql_ts('last_used') . ' AS last_used, uses FROM api_keys ORDER BY id DESC')->fetchAll();
+                $rows = $pdo->query('SELECT id, name, prefix, web_search, model, force_model, json_mode, ' . sql_ts('created_at') . ' AS created, ' . sql_ts('last_used') . ' AS last_used, uses FROM api_keys ORDER BY id DESC')->fetchAll();
                 echo json_encode(['keys' => $rows], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
                 break;
 
@@ -18,14 +18,20 @@ if (strpos($action, 'key_') === 0) {
                 $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 100)) ?: 'Sin nombre';
                 $key = 'sk-local-' . bin2hex(random_bytes(24));
                 $model = trim(mb_substr((string)($in['model'] ?? ''), 0, 200)); // '' = cualquier modelo
-                $pdo->prepare('INSERT INTO api_keys (name, prefix, key_hash, web_search, model) VALUES (?, ?, ?, ?, ?)')
-                    ->execute([$name, substr($key, 0, 13) . '...' . substr($key, -4), hash('sha256', $key), !empty($in['web_search']) ? 1 : 0, $model]);
+                $pdo->prepare('INSERT INTO api_keys (name, prefix, key_hash, web_search, model, force_model, json_mode) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                    ->execute([$name, substr($key, 0, 13) . '...' . substr($key, -4), hash('sha256', $key), !empty($in['web_search']) ? 1 : 0, $model,
+                        !empty($in['force_model']) && $model !== '' ? 1 : 0, !empty($in['json_mode']) ? 1 : 0]);
                 echo json_encode(['key' => $key, 'id' => (int)$pdo->lastInsertId(), 'model' => $model]);
                 break;
 
-            case 'key_update': // cambia el modelo asignado a una clave que ya existe ('' = cualquier modelo)
-                $pdo->prepare('UPDATE api_keys SET model = ? WHERE id = ?')
-                    ->execute([trim(mb_substr((string)($in['model'] ?? ''), 0, 200)), (int)($in['id'] ?? 0)]);
+            case 'key_update': // cambia el modelo asignado ('' = cualquier modelo) y las opciones de una clave que ya existe
+                $id = (int)($in['id'] ?? 0);
+                if (array_key_exists('model', $in)) $pdo->prepare('UPDATE api_keys SET model = ? WHERE id = ?')
+                    ->execute([trim(mb_substr((string)$in['model'], 0, 200)), $id]);
+                foreach (['force_model', 'json_mode'] as $c) {
+                    if (array_key_exists($c, $in)) $pdo->prepare("UPDATE api_keys SET $c = ? WHERE id = ?")->execute([!empty($in[$c]) ? 1 : 0, $id]);
+                }
+                $pdo->prepare("UPDATE api_keys SET force_model = 0 WHERE id = ? AND model = ''")->execute([$id]); // sin modelo no hay nada que forzar
                 echo json_encode(['ok' => true]);
                 break;
 

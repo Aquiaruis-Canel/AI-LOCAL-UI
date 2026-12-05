@@ -76,6 +76,7 @@ To test without a GPU, any small Ollama model will do (for example `qwen3:4b`, w
 | Folders that aren't explored and reading limits | `FS_SKIP_DIRS`, `FS_MAX_*` in `files.php` |
 | Ollama and FastSD addresses | `server/config.php` |
 | Desktop app port | `PORT` in `desktop/main.js` (or the `IA_LOCAL_PORT` variable) |
+| How many PHP servers handle requests in the desktop app | `WORKERS` in `desktop/main.js` (or the `IA_LOCAL_WORKERS` variable) |
 | Program version | `"version"` in `desktop/package.json` |
 
 ## Before publishing

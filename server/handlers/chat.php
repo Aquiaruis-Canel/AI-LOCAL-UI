@@ -122,6 +122,12 @@ $payload = [
         'temperature' => (float)($input['temperature'] ?? 0.7),
     ],
 ];
+// Parámetros extra del chat (/set parameter): solo los numéricos de esta lista
+if (!empty($input['options']) && is_array($input['options'])) {
+    foreach (['top_p', 'top_k', 'repeat_penalty', 'num_predict', 'seed'] as $k) {
+        if (isset($input['options'][$k]) && is_numeric($input['options'][$k])) $payload['options'][$k] = $input['options'][$k] + 0;
+    }
+}
 
 // Herramientas (carpeta del proyecto): el modelo puede pedir listar, leer o buscar; el navegador las ejecuta y le devuelve el resultado
 if (!empty($input['tools']) && is_array($input['tools'])) $payload['tools'] = $input['tools'];

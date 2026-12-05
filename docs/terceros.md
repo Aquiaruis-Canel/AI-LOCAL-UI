@@ -1,5 +1,7 @@
 # Software de terceros
 
+[English](en/third-party.md) · **Español**
+
 ## Incluido en el repositorio (`assets/vendor/`, `assets/js/icons.js`)
 
 | Componente | Versión | Licencia | Uso |
@@ -21,7 +23,8 @@ Los archivos minificados conservan su aviso de licencia en la cabecera.
 | [Electron](https://www.electronjs.org) (incluye Chromium y Node.js) | 43.7.6 | MIT (Chromium: varias, ver `LICENSES.chromium.html` en el programa construido) | `npm install` |
 | [electron-builder](https://www.electron.build) | 26.15.3 | MIT | `npm install` (solo para construir) |
 | [PHP para Windows](https://windows.php.net) | 8.3.x (NTS, x64) | PHP License 3.01 | `desktop/preparar-php.ps1` |
-| Certificados raíz de cURL (`cacert.pem`) | — | MPL-2.0 (datos de Mozilla) | `desktop/preparar-php.ps1` |
+| [PHP estático para Linux](https://static-php.dev) (static-php-cli, paquete «common»; incluye librerías como OpenSSL, cURL y SQLite) | 8.3.x | PHP License 3.01 (static-php-cli: MIT; cada librería, la suya) | `desktop/preparar-php.sh` |
+| Certificados raíz de cURL (`cacert.pem`) | — | MPL-2.0 (datos de Mozilla) | `desktop/preparar-php.ps1`, `preparar-php.sh` |
 | Runtime de Visual C++ (`vcruntime140.dll`, `msvcp140.dll`) | — | Licencia de redistribución de Microsoft | `desktop/construir.bat` (se copia desde Windows) |
 
 ## Programas externos que la app usa, pero no incluye

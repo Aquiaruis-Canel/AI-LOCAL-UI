@@ -1,5 +1,7 @@
 # Referencia de la API
 
+[English](en/api.md) · **Español**
+
 Hay dos APIs en el mismo `api.php`:
 
 1. **API interna** (`api.php?action=…`): la usa la interfaz. Sin autenticación: está pensada para el propio PC.
@@ -128,9 +130,9 @@ En `imagegen`, un `model` que empieza por `lora:` usa LCM-LoRA sobre ese modelo 
 
 | Acción | Método | Entrada | Respuesta |
 | --- | --- | --- | --- |
-| `key_list` | GET | — | `{"keys": [{"id", "name", "prefix", "web_search", "model", "created", "last_used", "uses"}]}` |
-| `key_create` | POST | `{name, web_search, model}` | `{"key": "sk-local-…", "id", "model"}`: la clave completa **solo** se devuelve aquí |
-| `key_update` | POST | `{id, model}` | `{"ok": true}` |
+| `key_list` | GET | — | `{"keys": [{"id", "name", "prefix", "web_search", "model", "force_model", "json_mode", "created", "last_used", "uses"}]}` |
+| `key_create` | POST | `{name, web_search, model, force_model, json_mode}` | `{"key": "sk-local-…", "id", "model"}`: la clave completa **solo** se devuelve aquí |
+| `key_update` | POST | `{id, model?, force_model?, json_mode?}` (solo cambia los campos que se envían) | `{"ok": true}` |
 | `key_delete` | POST | `{id}` | `{"ok": true}` |
 | `key_search_get` | GET | — | `{"provider", "scrape", "google_cx", "searx_url", "has": {"key", "tavily_key", "google_key"}}`: nunca devuelve las claves |
 | `key_search_save` | POST | `{provider, scrape, google_cx, searx_url, key, tavily_key, google_key, clear_keys}` | `{"ok": true}`: una clave vacía conserva la anterior |
@@ -164,6 +166,8 @@ Extras de esta API:
 | Respuesta `web_sources` | Sin streaming: `[{"title", "url"}]` de las fuentes usadas. |
 | Cabecera `X-Web-Sources` | URLs consultadas (también con streaming). |
 | Clave con modelo asignado | `model` es opcional; pedir otro devuelve **403**. |
+| Clave con «Forzar modelo» | Se usa siempre el modelo asignado, pida el programa el que pida (para juegos o apps con el modelo fijo, como `gpt-3.5-turbo`). Solo con un modelo asignado. |
+| Clave con «JSON» | Si la petición no trae `response_format`, se añade `{"type": "json_object"}`: Ollama obliga al modelo a devolver un objeto JSON válido. |
 
 Errores en formato OpenAI: `{"error": {"message", "type", "code"}}` (401 sin clave o clave inválida, 403 sin permiso, 404 ruta desconocida).
 
@@ -188,3 +192,10 @@ curl http://127.0.0.1:8765/api.php/v1/chat/completions \
   -H "Authorization: Bearer sk-local-…" -H "Content-Type: application/json" \
   -d '{"model": "qwen3:8b", "messages": [{"role": "user", "content": "Hola"}]}'
 ```
+
+## Comandos de modelo, MCP y Python (v2)
+
+- `POST ?action=show` — `{model}` → detalles del modelo (`/api/show`).
+- `POST ?action=create_model` — `{model, from, parameters, system?}` → crea un modelo con `/api/create` (solo parámetros numéricos conocidos).
+- `mcp_get`, `mcp_save`, `mcp_tools`, `mcp_call` — configuración y uso de servidores MCP (`{server, tool, arguments}` en `mcp_call`). Solo `localhost` y cabecera `X-IA-Local: 1`.
+- `POST ?action=fs_run` — `{root, script | code, args?, timeout?}` → ejecuta Python en la carpeta y devuelve `{result, summary, error}`. Solo `localhost` y cabecera `X-IA-Local: 1`.

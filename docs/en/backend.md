@@ -137,6 +137,8 @@ erDiagram
         TEXT key_hash UK "SHA-256"
         INTEGER web_search
         TEXT model "'' = any"
+        INTEGER force_model "always use model"
+        INTEGER json_mode "JSON answers"
         INTEGER uses
         TEXT created_at
         TEXT last_used

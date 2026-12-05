@@ -1,5 +1,7 @@
 # Guía para modificar el proyecto
 
+[English](en/contributing.md) · **Español**
+
 ## Entorno de desarrollo
 
 Hay dos formas de trabajar, con el mismo código:
@@ -74,6 +76,7 @@ Para probar sin GPU se puede usar cualquier modelo pequeño de Ollama (por ejemp
 | Carpetas que no se exploran y límites de lectura | `FS_SKIP_DIRS`, `FS_MAX_*` en `files.php` |
 | Direcciones de Ollama y FastSD | `server/config.php` |
 | Puerto de la app de escritorio | `PORT` en `desktop/main.js` (o la variable `IA_LOCAL_PORT`) |
+| Cuántos PHP atienden peticiones en la app de escritorio | `WORKERS` en `desktop/main.js` (o la variable `IA_LOCAL_WORKERS`) |
 | Versión del programa | `"version"` en `desktop/package.json` |
 
 ## Antes de publicar
@@ -81,4 +84,4 @@ Para probar sin GPU se puede usar cualquier modelo pequeño de Ollama (por ejemp
 1. Ejecuta `limpiar.bat` (borra dependencias descargadas, compilados y datos locales) o confía en el `.gitignore`.
 2. Comprueba que no subes `data/`, `galeria/` ni archivos `.sqlite`: contienen chats y API keys.
 3. Prueba al menos: enviar un mensaje, una búsqueda web, abrir un archivo en el panel y su vista previa, y conectar una carpeta.
-4. Actualiza la documentación de `docs/` si cambiaste una acción, un ajuste o un flujo.
+4. Actualiza la documentación (en los dos idiomas: `docs/` y `docs/en/`) si cambiaste una acción, un ajuste o un flujo.

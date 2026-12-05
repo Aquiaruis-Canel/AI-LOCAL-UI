@@ -8,7 +8,7 @@ Interfaz de chat para tus modelos de IA locales con [Ollama](https://ollama.com)
 Busca en la web solo cuando hace falta (sin API keys), muestra el código que escribe la IA como archivos editables con vista previa,
 puede leer tus proyectos, genera imágenes y ofrece una API compatible con OpenAI.
 
-Funciona como **programa de Windows** (`.exe`, sin instalar nada más que Ollama) o como **web en XAMPP**.
+Funciona como **programa de Windows** (`.exe`) o **de Linux** (AppImage), sin instalar nada más que Ollama, o como **web en XAMPP**.
 
 ## Funciones
 
@@ -17,7 +17,12 @@ Funciona como **programa de Windows** (`.exe`, sin instalar nada más que Ollama
   con el contexto del chat, lee las páginas y cita las fuentes con su fecha. Sin API key (DuckDuckGo) o con [SearXNG](searxng/) local.
 - **Panel de código:** los bloques largos salen como archivos en un panel lateral, con vista previa de HTML/SVG. Si pides un cambio,
   la IA envía solo las líneas a modificar y se crea una versión nueva (v2, v3…). Lista de archivos del chat y descarga en .zip.
-- **Carpeta del proyecto (solo lectura):** conecta una carpeta y la IA la explora con herramientas (listar, buscar, leer) para responder sobre tu código.
+- **Carpeta del proyecto:** conecta una carpeta y la IA la explora con herramientas (listar, buscar, leer) para responder sobre tu código.
+  También puede **ejecutar Python** dentro de esa carpeta, siempre pidiéndote permiso antes (se desactiva en Configuraciones).
+- **Servidores MCP:** pega en Configuraciones una config en formato Claude Desktop y la IA recibe esas herramientas (Blender, archivos, APIs…) si el modelo admite herramientas.
+- **Comandos con «/»:** al escribir `/` sale un menú filtrado: `/set parameter`, `/set system`, `/save`, `/load`, `/show info`, `/list`, `/clear`, `/help`.
+  `/save nombre` crea de verdad un modelo nuevo en Ollama con los parámetros del chat (por ejemplo una copia con 32k de contexto).
+- **Ajustes por chat:** el contexto y la temperatura se guardan con cada chat, y un botón «Usar como predeterminado» los aplica a los chats nuevos.
 - **Adjuntos:** imágenes (modelos con visión), PDF (también escaneados), Word, PowerPoint, Excel, epub, zip, notebooks… y RAG para documentos largos.
 - **Gestión de memoria:** un solo modelo cargado a la vez (al cambiar de IA, la anterior libera RAM y GPU), indicador de memoria y
   descarga de modelos al cerrar.
@@ -29,7 +34,7 @@ Funciona como **programa de Windows** (`.exe`, sin instalar nada más que Ollama
 
 ## Requisitos
 
-- Windows 10/11 de 64 bits.
+- Windows 10/11 de 64 bits, o Linux de 64 bits (x86_64).
 - [Ollama](https://ollama.com/download) con al menos un modelo (`ollama pull qwen3:8b`). Si está instalado pero cerrado, la app lo abre sola.
 - Opcional: [FastSD CPU](https://github.com/rupeshs/fastsdcpu) para imágenes y [Docker Desktop](https://www.docker.com/products/docker-desktop/) para SearXNG.
 
@@ -47,6 +52,19 @@ Como el programa no está firmado, Windows mostrará «Windows protegió su PC»
 
 Tus datos se guardan en `%APPDATA%\Local AI UI\data` y se conservan al actualizar.
 
+### Opción 1b: programa de Linux
+
+1. Descarga `local-ai-ui-<versión>-x86_64.AppImage` desde **[Releases](../../releases)**.
+2. Dale permiso de ejecución y ábrelo:
+
+   ```bash
+   chmod +x local-ai-ui-*-x86_64.AppImage
+   ./local-ai-ui-*-x86_64.AppImage
+   ```
+
+También está el `.tar.gz` (descomprímelo y abre `local-ai-ui`). Tus datos se guardan en `~/.config/Local AI UI/data`.
+Si no abre, mira [Linux en docs/escritorio.md](docs/escritorio.md#linux).
+
 ### Opción 2: construir el programa
 
 ```bat
@@ -56,6 +74,9 @@ construir.bat
 ```
 
 Necesita [Node.js LTS](https://nodejs.org). El script descarga PHP portátil y Electron, y deja el instalador en `desktop\dist`.
+
+Para Linux: `bash desktop/construir.sh` en Linux (o WSL), o `desktop\construir-linux.bat` desde Windows con Docker Desktop.
+Crea el AppImage y el `.tar.gz` en `desktop/dist`.
 Detalles y solución de problemas: [docs/escritorio.md](docs/escritorio.md).
 
 ### Opción 3: XAMPP (para desarrollar)
@@ -113,7 +134,7 @@ Atajos: **Alt+N** chat nuevo · **Ctrl+B** barra lateral · **Ctrl+,** configura
 │   └── tools/importar-mysql.php
 ├── desktop/                                   App de escritorio (Electron + PHP portátil) y scripts
 ├── searxng/                                   Buscador local opcional (Docker)
-├── docs/                                      Documentación
+├── docs/                                      Documentación (español; inglés en docs/en/)
 └── limpiar.bat                                Borra lo generado y los datos locales antes de publicar
 ```
 
@@ -121,7 +142,7 @@ Atajos: **Alt+N** chat nuevo · **Ctrl+B** barra lateral · **Ctrl+,** configura
 
 - Las conversaciones, la memoria y las imágenes se quedan en tu PC. Solo salen a internet las **búsquedas web** (al buscador
   elegido y a las páginas que se leen) y la descarga de modelos.
-- La carpeta del proyecto se lee **sin escribir nada** y solo desde este PC.
+- La carpeta del proyecto se usa solo desde este PC. Python y los servidores MCP ejecutan programas en tu PC: solo funcionan desde `localhost`, exigen una cabecera propia de la app (otras páginas web no pueden lanzarlos) y Python pide confirmación cada vez. Revisa el código antes de aceptar: puede modificar archivos de esa carpeta.
 - La app de escritorio solo escucha en `127.0.0.1`. **Con XAMPP**, Apache escucha en toda tu red local: no lo expongas a internet.
 - Las API keys se guardan como hash.
 

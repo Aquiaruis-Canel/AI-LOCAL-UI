@@ -1,0 +1,20 @@
+# ---- Se generan o se descargan al construir (desktop\construir.bat) ----
+desktop/node_modules/
+desktop/dist/
+desktop/php/
+desktop/php-linux/
+
+# ---- Datos personales: chats, memoria, API keys, imágenes (versión con XAMPP) ----
+data/
+galeria/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# ---- Sistema y editores ----
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log

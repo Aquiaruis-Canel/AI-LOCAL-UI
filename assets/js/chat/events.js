@@ -15,7 +15,7 @@ $('genToggle').onclick = () => {
 };
 $('mode').value = localStorage.getItem('mode') || 'razonar';
 $('mode').onchange = applyMode;
-applyMode();
+$('temp').value = MODES[$('mode').value].temp; // el valor guardado se aplica al abrir el chat (applyChatOpts)
 // Ctrl+V: pega capturas o archivos copiados directamente
 document.addEventListener('paste', e => {
   const files = [...(e.clipboardData?.files || [])];

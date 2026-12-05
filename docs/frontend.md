@@ -1,5 +1,7 @@
 # Interfaz (HTML + JavaScript)
 
+[English](en/frontend.md) · **Español**
+
 La interfaz son tres páginas HTML con JavaScript **sin framework ni compilación**. Se edita un archivo, se recarga la página
 (Ctrl+F5, o Ctrl+R en la app de escritorio) y listo.
 

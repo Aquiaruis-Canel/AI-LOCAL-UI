@@ -28,7 +28,7 @@ if ($action === 'v1') {
     if ($key === '') $fail(401, 'Falta la API key. Envía la cabecera Authorization: Bearer sk-local-...', 'authentication_error');
     try {
         $pdo = db();
-        $st = $pdo->prepare('SELECT id, web_search, model FROM api_keys WHERE key_hash = ?');
+        $st = $pdo->prepare('SELECT id, web_search, model, force_model, json_mode FROM api_keys WHERE key_hash = ?');
         $st->execute([hash('sha256', $key)]);
         $row = $st->fetch();
         if ($row) $pdo->prepare('UPDATE api_keys SET uses = uses + 1, last_used = CURRENT_TIMESTAMP WHERE id = ?')->execute([$row['id']]);
@@ -54,6 +54,12 @@ if ($action === 'v1') {
         $in = json_decode(file_get_contents('php://input'), true);
         // Con modelo asignado a la clave, "model" es opcional: se usa el asignado
         if (is_array($in) && empty($in['model']) && $row['model'] !== '') $in['model'] = $row['model'];
+        // «Usar siempre este modelo»: para programas y juegos que piden un modelo fijo (p. ej. gpt-3.5-turbo) que no se puede cambiar
+        $forced = is_array($in) && $row['model'] !== '' && !empty($row['force_model']);
+        if ($forced && is_string($in['model'] ?? null) && substr($in['model'], -4) === '+web') $in['model'] = $row['model'] . '+web';
+        elseif ($forced) $in['model'] = $row['model'];
+        // «Responder siempre en JSON»: Ollama obliga al modelo a devolver un objeto JSON válido (si el programa no pidió otro formato)
+        if (is_array($in) && !empty($row['json_mode']) && empty($in['response_format'])) $in['response_format'] = ['type' => 'json_object'];
         if (!is_array($in) || empty($in['model']) || !is_string($in['model']) || empty($in['messages']) || !is_array($in['messages'])) $fail(400, 'Petición inválida: faltan "model" o "messages"');
         $web = !empty($in['web_search']);
         unset($in['web_search']);

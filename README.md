@@ -8,7 +8,7 @@ A chat interface for your local AI models with [Ollama](https://ollama.com): eve
 It searches the web only when needed (no API keys), shows the code the AI writes as editable files with a live preview,
 can read your projects, generates images and offers an OpenAI-compatible API.
 
-It runs as a **Windows program** (`.exe`, nothing to install besides Ollama) or as a **web app on XAMPP**.
+It runs as a **Windows program** (`.exe`) or a **Linux program** (AppImage), with nothing to install besides Ollama, or as a **web app on XAMPP**.
 
 ## Features
 
@@ -18,7 +18,12 @@ It runs as a **Windows program** (`.exe`, nothing to install besides Ollama) or 
   [SearXNG](searxng/).
 - **Code panel:** long code blocks open as files in a side panel, with an HTML/SVG preview. When you ask for a change, the AI sends only
   the lines to modify and a new version is created (v2, v3…). List of the chat's files and download as .zip.
-- **Project folder (read-only):** connect a folder and the AI explores it with tools (list, search, read) to answer questions about your code.
+- **Project folder:** connect a folder and the AI explores it with tools (list, search, read) to answer questions about your code.
+  It can also **run Python** inside that folder, always asking you first (can be turned off in Settings).
+- **MCP servers:** paste a Claude Desktop-style config in Settings and the AI gets those tools (Blender, filesystem, APIs…) if the model supports tools.
+- **Slash commands:** type `/` for a filtered menu: `/set parameter`, `/set system`, `/save`, `/load`, `/show info`, `/list`, `/clear`, `/help`.
+  `/save name` really creates a new Ollama model with the chat's parameters (e.g. a 32k-context copy).
+- **Per-chat settings:** context and temperature are saved with each chat, plus a «use as default» button for new chats.
 - **Attachments:** images (vision models), PDF (scanned ones too), Word, PowerPoint, Excel, epub, zip, notebooks… and RAG for long documents.
 - **Memory management:** a single model loaded at a time (switching AI frees the previous one's RAM and GPU), memory indicator, and
   models unloaded on exit.
@@ -30,7 +35,7 @@ It runs as a **Windows program** (`.exe`, nothing to install besides Ollama) or 
 
 ## Requirements
 
-- Windows 10/11, 64-bit.
+- Windows 10/11, 64-bit, or 64-bit Linux (x86_64).
 - [Ollama](https://ollama.com/download) with at least one model (`ollama pull qwen3:8b`). If it's installed but closed, the app starts it.
 - Optional: [FastSD CPU](https://github.com/rupeshs/fastsdcpu) for images and [Docker Desktop](https://www.docker.com/products/docker-desktop/) for SearXNG.
 
@@ -48,6 +53,19 @@ The program isn't code-signed, so Windows will show «Windows protected your PC�
 
 Your data is stored in `%APPDATA%\Local AI UI\data` and is kept when you update.
 
+### Option 1b: Linux program
+
+1. Download `local-ai-ui-<version>-x86_64.AppImage` from **[Releases](../../releases)**.
+2. Make it executable and run it:
+
+   ```bash
+   chmod +x local-ai-ui-*-x86_64.AppImage
+   ./local-ai-ui-*-x86_64.AppImage
+   ```
+
+There's also a `.tar.gz` (unpack it and run `local-ai-ui`). Your data is stored in `~/.config/Local AI UI/data`.
+If it doesn't open, see [Linux in docs/en/desktop.md](docs/en/desktop.md#linux).
+
 ### Option 2: build the program
 
 ```bat
@@ -57,6 +75,9 @@ construir.bat
 ```
 
 Requires [Node.js LTS](https://nodejs.org). The script downloads portable PHP and Electron and puts the build in `desktop\dist`.
+
+For Linux: `bash desktop/construir.sh` on Linux (or WSL), or `desktop\construir-linux.bat` from Windows with Docker Desktop.
+It creates the AppImage and the `.tar.gz` in `desktop/dist`.
 Details and troubleshooting: [docs/en/desktop.md](docs/en/desktop.md).
 
 ### Option 3: XAMPP (for development)
@@ -126,7 +147,7 @@ Every document is also available in Spanish (link at the top of each page).
 
 - Conversations, memory and images stay on your PC. Only **web searches** (to the chosen search engine and the pages it reads)
   and model downloads go to the internet.
-- The project folder is read **without writing anything**, and only from this PC.
+- The project folder is read only from this PC. Python and MCP servers run programs on your PC, so they only work from `localhost`, need an app-specific header (other web pages can't trigger them), and Python asks for confirmation every time. Review the code before accepting: it can modify files in that folder.
 - The desktop app only listens on `127.0.0.1`. **With XAMPP**, Apache listens on your whole local network: don't expose it to the internet.
 - API keys are stored as hashes.
 
