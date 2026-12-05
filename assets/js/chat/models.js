@@ -113,8 +113,8 @@ async function pullModel(name) {
         if (!line) continue;
         const j = JSON.parse(line);
         if (j.error) throw new Error(j.error);
-        if (j.total) {
-          const pct = Math.round(j.completed / j.total * 100);
+        if (j.total > 0) { // al empezar cada capa, Ollama manda «total» sin «completed»
+          const pct = Math.min(100, Math.round((j.completed || 0) / j.total * 100));
           pr.value = pct; pt.textContent = `${name}: ${j.status} ${pct}%`;
         } else pt.textContent = `${name}: ${j.status}`;
       }

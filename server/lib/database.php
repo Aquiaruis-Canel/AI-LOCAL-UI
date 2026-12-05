@@ -47,8 +47,15 @@ function db() {
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         last_used TEXT NULL DEFAULT NULL,
         uses INTEGER NOT NULL DEFAULT 0,
-        model TEXT NOT NULL DEFAULT ''
+        model TEXT NOT NULL DEFAULT '',
+        force_model INTEGER NOT NULL DEFAULT 0,
+        json_mode INTEGER NOT NULL DEFAULT 0
     )");
+    // Bases creadas antes de estas opciones: se añaden las columnas que falten
+    $cols = array_column($pdo->query('PRAGMA table_info(api_keys)')->fetchAll(), 'name');
+    foreach (['force_model', 'json_mode'] as $c) {
+        if (!in_array($c, $cols, true)) $pdo->exec("ALTER TABLE api_keys ADD COLUMN $c INTEGER NOT NULL DEFAULT 0");
+    }
     $pdo->exec("CREATE TABLE IF NOT EXISTS gallery (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         file TEXT NOT NULL,

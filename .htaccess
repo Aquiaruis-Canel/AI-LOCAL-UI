@@ -1,0 +1,11 @@
+# Apache (XAMPP) no siempre pasa la cabecera Authorization a PHP; sin esto la API /v1 respondería "Falta la API key".
+<IfModule mod_setenvif.c>
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# La app nunca se muestra dentro de un marco (p. ej. un enlace pulsado en la vista previa del panel de código)
+RewriteCond %{HTTP:Sec-Fetch-Dest} ^i?frame$ [NC]
+RewriteRule ^ - [F]
+</IfModule>

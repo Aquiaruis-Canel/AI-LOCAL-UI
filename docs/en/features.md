@@ -248,3 +248,47 @@ OpenVINO, LCM-LoRA) and saves each image to the gallery.
 | Shortcuts: Alt+N new chat · Ctrl+B sidebar · Ctrl+, settings · Ctrl+K search · Esc closes the panel | `actions.js`, `code-panel.js` |
 | Model manager: check for updates and download with progress | `models.js` + `check_updates`, `pull` |
 | API keys console: create, assign a model, revoke, configure the server search engine and test the API | `claves.html`, `pages/claves.js` |
+
+## Slash commands
+
+**Files:** `commands.js`, `send.js` (`runCommand` at the start of `send()`), `server/handlers/models.php` (`show`, `create_model`).
+
+Typing `/` in the message box opens a menu filtered by what you type (↑↓ to move, Tab or Enter to pick, Esc to close).
+Commands are **not sent to the AI**: the interface runs them and shows the result as a local note that is not saved.
+
+| Command | What it does |
+| --- | --- |
+| `/set parameter <name> <value>` | `num_ctx` and `temperature` change the Settings fields; `top_p`, `top_k`, `repeat_penalty`, `num_predict` and `seed` are saved in the chat (`c.opts.extra`) and sent with each request |
+| `/set system <text>` | Changes this chat's system prompt |
+| `/save <name>` | Creates a new model with `/api/create` (`from` = current model, with the chat's parameters and system prompt), reloads the list and selects it |
+| `/load <model>` · `/list` · `/show info` | Switch model, list installed ones, show details of the current one |
+| `/clear` · `/bye` | Start a new chat |
+| `/help` | List the commands |
+
+Text starting with `/` that isn't a known command is sent as a normal message.
+
+## Per-chat settings and title
+
+Context and temperature are saved **inside the chat** (in the special `sys` message, `opts` field) and restored when you open it.
+«Use as default» (Settings) stores them in `localStorage` (`def_ctx`, `def_temp`) for new chats.
+The chat title is generated after the first answer with a short model call (`autoTitle` in `memory.js`); until then the start of the message is shown, and a manual rename is never overwritten.
+
+## MCP servers
+
+**Files:** `mcp.js`, `server/handlers/mcp.php`, `folder.js` (dispatch of `mcp__…` tools).
+
+The config (Claude Desktop format: `{"mcpServers": {"name": {"command", "args", "env"} | {"url", "headers"}}}`) is stored in `data/mcp.json`.
+«Save and load tools» starts each server, requests `tools/list` and keeps the list in the browser. If the model supports tools they are offered alongside the folder tools as `mcp__server__tool`.
+If the model writes the call as JSON text instead of `tool_calls`, the interface detects and runs it anyway; parameters the tool doesn't declare are dropped.
+
+Security: since this runs programs, it only serves `127.0.0.1`/`localhost` and requires the `X-IA-Local: 1` header. Commands come only from what was saved, never from a call request.
+Limitation: each call starts and stops the server (no persistent processes).
+
+## Python in the folder
+
+**Files:** `folder.js` (`run_python` tool, confirmation), `server/handlers/files.php` (`fs_run`).
+
+With a folder connected the AI gets `run_python` (`script` = a `.py` file of the folder, or `code` = a full program). Every run asks for confirmation showing the code,
+runs with the folder as working directory, has a 30 s limit and output cut to 20,000 characters; it shows in the chat's tool-call dropdown.
+It looks for `python3`/`python` (Linux/macOS) or `python`/`py -3` (Windows); set `IA_LOCAL_PYTHON` to override. Can be turned off in Settings.
+The code **can modify files** in the folder: review it before accepting.

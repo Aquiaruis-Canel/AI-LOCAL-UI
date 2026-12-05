@@ -33,8 +33,9 @@ if     (strpos($action, 'db_')  === 0) $handler = 'chats';
 elseif (strpos($action, 'gal_') === 0) $handler = 'gallery';
 elseif (strpos($action, 'key_') === 0) $handler = 'keys';
 elseif (strpos($action, 'fs_')  === 0) $handler = 'files';
+elseif (strpos($action, 'mcp_') === 0) $handler = 'mcp';
 else $handler = [
-    'models' => 'models', 'check_updates' => 'models', 'pull' => 'models',
+    'models' => 'models', 'check_updates' => 'models', 'pull' => 'models', 'show' => 'models', 'create_model' => 'models',
     'image' => 'images', 'imagestatus' => 'images', 'imagegen' => 'images',
     'websearch' => 'websearch',
     'v1' => 'openai',

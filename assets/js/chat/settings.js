@@ -57,4 +57,10 @@ $('testSearch').onclick = async () => {
   } catch (e) { info.className = 'bad'; info.textContent = '✘ ' + t(e.message); }
   btn.disabled = false;
 };
+OPT_IDS.forEach(id => $(id).addEventListener('change', onOptChange));
+$('optDefault').onclick = () => {
+  OPT_IDS.forEach(id => localStorage.setItem('def_' + id, $(id).value));
+  $('optDefault').textContent = '✔ ' + t('Guardado como predeterminado');
+  setTimeout(() => { $('optDefault').textContent = t('Usar como predeterminado'); }, 1500);
+};
 $('sysPrompt').onchange = () => { const c = getChat(); if (c) { c.system = $('sysPrompt').value.trim(); save(); } };

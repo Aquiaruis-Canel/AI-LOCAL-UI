@@ -1,5 +1,5 @@
-// App de escritorio de Local AI UI: arranca el PHP portátil (php -S) con la web y la abre en una ventana propia.
-// Los datos (base SQLite y galería) se guardan en %APPDATA%\Local AI UI\data, fuera de la carpeta del programa.
+// App de escritorio de Local AI UI (Windows y Linux): arranca el PHP portátil (php -S) con la web y la abre en una ventana propia.
+// Los datos (base SQLite y galería) se guardan en %APPDATA%\Local AI UI\data (Windows) o ~/.config/Local AI UI/data (Linux).
 const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -22,11 +22,37 @@ if (!app.requestSingleInstanceLock()) app.quit(); // una sola copia abierta
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 // ---- PHP ----
+// Windows: el PHP portátil de resources/php (php.exe). Linux: el PHP estático de resources/php (php) que descarga
+// preparar-php.sh; si no está, el PHP del sistema (paquete php-cli).
 function phpBinary() {
   const exe = path.join(PHP_DIR, process.platform === 'win32' ? 'php.exe' : 'php');
   if (fs.existsSync(exe)) return exe;
-  if (DEV && process.platform !== 'win32') return 'php'; // desarrollo en Linux/macOS: el PHP del sistema
+  if (process.platform !== 'win32') return 'php';
   return null;
+}
+
+// Ajustes del php.ini que necesita la app, como -d (en Linux no se usa php.ini: el PHP estático ya trae las extensiones
+// y el del sistema carga las suyas desde su propia configuración)
+const PHP_SETTINGS = {
+  memory_limit: '1024M', max_execution_time: '0', max_input_time: '-1', post_max_size: '256M', upload_max_filesize: '256M',
+  output_buffering: '0', implicit_flush: '1', 'zlib.output_compression': '0', display_errors: '0', log_errors: '1',
+  default_charset: 'UTF-8', 'date.timezone': 'UTC',
+};
+const PHP_NEEDS = ['curl', 'pdo_sqlite', 'mbstring', 'openssl', 'dom', 'fileinfo'];
+
+// Comprueba que el PHP tiene las extensiones necesarias (sobre todo el del sistema en Linux) y explica cómo instalarlas
+function checkPhpExtensions(bin, iniArgs) {
+  let out = '';
+  try {
+    out = require('child_process').execFileSync(bin, [...iniArgs, '-r', `echo implode(',', array_filter(${JSON.stringify(PHP_NEEDS).replace(/"/g, "'")}, fn($e) => !extension_loaded($e)));`],
+      { encoding: 'utf8', timeout: 20000, windowsHide: true }).trim();
+  } catch (e) {
+    throw new Error(`No se pudo ejecutar PHP (${bin}).\n` + (bin === 'php'
+      ? 'Instálalo (Debian/Ubuntu: sudo apt install php-cli php-curl php-sqlite3 php-mbstring php-xml) o construye la app con construir.sh, que incluye su propio PHP.'
+      : e.message));
+  }
+  if (out) throw new Error(`A PHP (${bin}) le faltan estas extensiones: ${out}.\n` +
+    (process.platform === 'win32' ? 'Revisa php.ini.' : 'Debian/Ubuntu: sudo apt install php-curl php-sqlite3 php-mbstring php-xml\nFedora: sudo dnf install php-cli php-pdo php-mbstring php-xml'));
 }
 
 const portFree = port => new Promise(res => {
@@ -119,12 +145,17 @@ async function startPhp() {
   phpBin = phpBinary();
   if (!phpBin) throw new Error('No se encontró php.exe en ' + PHP_DIR + '.\nEjecuta preparar-php.ps1 (lo hace construir.bat) antes de empaquetar.');
   fs.mkdirSync(DATA, { recursive: true });
-  phpArgs = ['-t', WEB, path.join(RES, 'router.php')];
-  if (phpBin !== 'php') { // PHP portátil: su php.ini y rutas absolutas (la carpeta del programa puede tener espacios)
-    const ca = path.join(PHP_DIR, 'cacert.pem');
-    phpArgs.unshift('-c', path.join(RES, 'php.ini'), '-d', `extension_dir=${path.join(PHP_DIR, 'ext')}`,
-      ...(fs.existsSync(ca) ? ['-d', `curl.cainfo=${ca}`, '-d', `openssl.cafile=${ca}`] : []));
+  const ini = [];
+  const ca = path.join(PHP_DIR, 'cacert.pem'), caArgs = fs.existsSync(ca) ? ['-d', `curl.cainfo=${ca}`, '-d', `openssl.cafile=${ca}`] : [];
+  if (process.platform === 'win32') { // PHP portátil: su php.ini y rutas absolutas (la carpeta del programa puede tener espacios)
+    ini.push('-c', path.join(RES, 'php.ini'), '-d', `extension_dir=${path.join(PHP_DIR, 'ext')}`, ...caArgs);
+  } else {
+    const sets = Object.entries(PHP_SETTINGS).flatMap(([k, v]) => ['-d', `${k}=${v}`]);
+    // PHP estático propio: sin php.ini ajenos (-n). El del sistema conserva su configuración (ahí carga sus extensiones).
+    ini.push(...(phpBin === 'php' ? [] : ['-n']), ...sets, ...caArgs);
   }
+  checkPhpExtensions(phpBin, ini);
+  phpArgs = [...ini, '-t', WEB, path.join(RES, 'router.php')];
   try { if (fs.statSync(LOG).size > 5e6) fs.renameSync(LOG, LOG + '.old'); } catch (_) {}
   phpLog = fs.createWriteStream(LOG, { flags: 'a' });
   phpLog.write(`\n==== ${new Date().toISOString()} ${WORKERS} × ${phpBin} -S 127.0.0.1:<puerto> ${phpArgs.join(' ')}\n`);
@@ -183,7 +214,8 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => {
     if (!isOwn(url)) { e.preventDefault(); if (/^https?:\/\//i.test(url)) shell.openExternal(url); }
   });
-  win.loadURL(baseUrl + '/');
+  // Sin caché de la interfaz al abrir: tras actualizar los archivos no se queda el JavaScript viejo
+  win.webContents.session.clearCache().finally(() => win && win.loadURL(baseUrl + '/'));
   win.on('closed', () => { win = null; });
 }
 
@@ -247,7 +279,7 @@ function findOllama() {
     for (const base of [process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'Ollama'), process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'Ollama')]) {
       if (base) c.push(path.join(base, 'ollama app.exe'), path.join(base, 'ollama.exe'));
     }
-  } else c.push('/usr/local/bin/ollama', '/usr/bin/ollama', '/opt/homebrew/bin/ollama');
+  } else c.push('/usr/local/bin/ollama', '/usr/bin/ollama', '/opt/homebrew/bin/ollama', path.join(require('os').homedir(), '.local', 'bin', 'ollama'));
   return c.find(f => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }) || null;
 }
 

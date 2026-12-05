@@ -1,5 +1,7 @@
 # Servidor (PHP)
 
+[English](en/backend.md) · **Español**
+
 Todo el servidor es PHP 8 sin dependencias de Composer. Extensiones necesarias: **curl**, **pdo_sqlite**, **mbstring**,
 **openssl** (HTTPS), **dom** (lectura de DuckDuckGo) y **fileinfo**. `pdo_mysql` solo hace falta para el importador.
 
@@ -135,6 +137,8 @@ erDiagram
         TEXT key_hash UK "SHA-256"
         INTEGER web_search
         TEXT model "'' = cualquiera"
+        INTEGER force_model "usar siempre model"
+        INTEGER json_mode "respuesta en JSON"
         INTEGER uses
         TEXT created_at
         TEXT last_used

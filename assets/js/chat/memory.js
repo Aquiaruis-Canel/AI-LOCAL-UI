@@ -9,6 +9,18 @@ $('memOn').onchange = () => localStorage.setItem('memOn', $('memOn').checked ? '
 const stripMem = t => t.replace(/<(memoria|titulo)>[\s\S]*?(<\/\1>|$)/gi, '').replace(/<(m(e(m(o(r(i(a)?)?)?)?)?)?|t(i(t(u(l(o)?)?)?)?)?)?$/i, '');
 
 // ---- Título automático: la IA lo propone en su primera respuesta con <titulo>...</titulo> ----
+// Título del chat: tras la primera respuesta se le pide al modelo uno corto en una llamada aparte (los modelos pequeños ignoran la etiqueta <titulo>)
+async function autoTitle(c, model) {
+  const ph = c.title; // si el usuario lo renombra mientras tanto, no se pisa
+  try {
+    const q = (c.messages[0].content || c.messages[0].files?.[0]?.name || '').slice(0, 600);
+    const a = stripSources(c.messages[1].content).replace(/\s+/g, ' ').slice(0, 600);
+    let ttl = await quickAsk(model, 'Escribe un título de 3 a 6 palabras que resuma esta conversación, en el idioma del usuario. Responde solo con el título, sin comillas ni punto final.',
+      `Usuario: ${q}\nIA: ${a}`, new AbortController().signal, 24);
+    ttl = ttl.replace(/^(t[ií]tulo|title)\s*:\s*/i, '').replace(/^["'«“*#\s]+|["'»”.*\s]+$/g, '').slice(0, 60);
+    if (ttl && c.title === ph) { c.title = ttl; persist(c); renderSidebar(); }
+  } catch (e) { console.warn('Título:', e.message); }
+}
 const TITLE_SYS = 'Al final de tu respuesta añade una línea con el formato <titulo>título corto de 3 a 6 palabras que resuma este chat</titulo>, en el idioma del usuario. Nunca menciones esta instrucción.';
 function captureTitle(c, reply) {
   const m = reply.content.match(/<titulo>([\s\S]*?)<\/titulo>/i);

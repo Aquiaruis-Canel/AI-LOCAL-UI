@@ -1,14 +1,15 @@
 {
   "name": "local-ai-ui",
   "productName": "Local AI UI",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Chat local para tus modelos de Ollama",
   "author": "Aquaruis Canel",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis portable --x64"
+    "dist": "electron-builder --win nsis portable --x64",
+    "dist:linux": "electron-builder --linux AppImage tar.gz --x64 --publish never"
   },
   "devDependencies": {
     "electron": "43.7.6",
@@ -17,7 +18,7 @@
   "build": {
     "appId": "local.ai.ui",
     "productName": "Local AI UI",
-    "artifactName": "${productName}-${version}-${arch}-${target}.${ext}",
+    "artifactName": "${productName}-${version}-${arch}-setup.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -46,16 +47,14 @@
           "!docs/**/*",
           "!limpiar.bat",
           "!.gitignore",
+          "!.gitattributes",
           "!README.md",
           "!galeria/**/*",
           "!**/.git/**/*",
           "!**/*.sqlite*",
-          "!CITATION.cff"
+          "!CITATION.cff",
+          "!README.es.md"
         ]
-      },
-      {
-        "from": "php",
-        "to": "php"
       },
       {
         "from": "router.php",
@@ -71,7 +70,13 @@
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "php",
+          "to": "php"
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -84,7 +89,31 @@
     "portable": {
       "artifactName": "${productName}-${version}-portable.${ext}"
     },
-    "copyright": "Copyright © 2026 Aquaruis Canel"
+    "copyright": "Copyright © 2026 Aquaruis Canel",
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "maintainer": "Aquaruis Canel",
+      "synopsis": "Chat local para tus modelos de Ollama",
+      "extraResources": [
+        {
+          "from": "php-linux",
+          "to": "php"
+        }
+      ],
+      "desktop": {
+        "entry": {
+          "Name": "Local AI UI",
+          "Comment": "Chat local para tus modelos de Ollama"
+        }
+      },
+      "artifactName": "local-ai-ui-${version}-${arch}.${ext}"
+    },
+    "publish": null
   },
   "license": "MIT"
 }

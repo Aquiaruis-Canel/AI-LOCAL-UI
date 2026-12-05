@@ -49,6 +49,7 @@
       <button id="attach" title="Adjuntar archivos" aria-label="Adjuntar archivos" data-ic="paperclip"></button>
       <button id="folderBtn" title="Conectar una carpeta o proyecto (la IA podrá leerlo)" aria-label="Conectar una carpeta" data-ic="folder"></button>
       <button id="genToggle" title="Modo generar imagen" aria-label="Modo generar imagen" data-ic="image"></button>
+      <div id="cmdMenu" hidden></div>
       <textarea id="input" rows="1" placeholder="Escribe un mensaje… (Enter envía, Shift+Enter nueva línea)"></textarea>
       <button id="send">Enviar</button>
     </div>
@@ -90,11 +91,12 @@
       <select id="visionModel" title="Se usa automáticamente cuando el chat tiene imágenes"><option value="">— ninguno —</option></select>
     </label>
     <label>Contexto (tokens)
-      <input type="number" id="ctx" value="8192" step="1024" min="2048" max="40960">
+      <input type="number" id="ctx" value="8192" step="1024" min="2048" max="262144">
     </label>
     <label>Temperatura
       <input type="number" id="temp" value="0.7" step="0.1" min="0" max="2">
     </label>
+    <button type="button" id="optDefault" class="hbtn" title="Contexto y temperatura se guardan en cada chat; esto los usa también en los chats nuevos">Usar como predeterminado</button>
     <label title="Máximo de páginas que se convierten a imagen en un PDF escaneado">Páginas de PDF escaneado
       <input type="number" id="pdfPages" value="8" min="1" max="100">
     </label>
@@ -145,6 +147,12 @@
       <button id="testSearch" class="hbtn primary">Probar búsqueda web</button>
       <span id="searchTestInfo" class="muted"></span>
     </div>
+    <label class="wide check" title="Solo con una carpeta conectada al chat y un modelo con «herramientas». Siempre pide confirmación."><input type="checkbox" id="pyOn"> Permitir que la IA ejecute Python dentro de la carpeta del chat (con tu confirmación)</label>
+    <label class="wide check" title="Las herramientas se ofrecen solo a modelos marcados con «herramientas»"><input type="checkbox" id="mcpOn"> Servidores MCP: darle sus herramientas a la IA</label>
+    <label class="wide">Configuración MCP (mismo formato que Claude Desktop)
+      <textarea id="mcpCfg" rows="6" spellcheck="false" placeholder='{"mcpServers": {"blender": {"command": "uvx", "args": ["blender-mcp"]}}}'></textarea>
+    </label>
+    <div class="wide memadd"><button id="mcpSave" type="button" class="hbtn primary">Guardar y cargar herramientas</button><span id="mcpInfo" class="muted" style="white-space:pre-wrap;font-size:12px"></span></div>
     <label class="wide check"><input type="checkbox" id="oneModel"> Mantener solo un modelo en memoria: al cambiar de IA, la anterior se descarga y libera RAM y GPU</label>
     <label class="wide check"><input type="checkbox" id="memOn"> Memoria: la IA guarda lo que le parezca importante</label>
     <div class="wide">
@@ -206,10 +214,12 @@
 <script src="assets/js/chat/messages.js"></script>
 <script src="assets/js/chat/generation.js"></script>
 <script src="assets/js/chat/send.js"></script>
+<script src="assets/js/chat/commands.js"></script>
 <script src="assets/js/chat/events.js"></script>
 <script src="assets/js/chat/models.js"></script>
 <script src="assets/js/chat/ram.js"></script>
 <script src="assets/js/chat/folder.js"></script>
+<script src="assets/js/chat/mcp.js"></script>
 <script src="assets/js/chat/file-reader.js"></script>
 <script src="assets/js/chat/memory.js"></script>
 <script src="assets/js/chat/settings.js"></script>

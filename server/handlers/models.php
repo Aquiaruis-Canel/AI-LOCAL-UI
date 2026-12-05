@@ -154,3 +154,34 @@ if ($action === 'pull') {
     }
     exit;
 }
+
+// ---- Detalles de un modelo (/show) y creación de uno nuevo a partir de otro con parámetros (/save) ----
+if ($action === 'show' || $action === 'create_model') {
+    header('Content-Type: application/json');
+    $in = json_decode(file_get_contents('php://input'), true) ?: [];
+    if ($action === 'show') {
+        $body = ['model' => (string)($in['model'] ?? '')];
+    } else {
+        $name = trim((string)($in['model'] ?? '')); $from = trim((string)($in['from'] ?? ''));
+        if (!preg_match('#^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?$#', $name) || $from === '') {
+            http_response_code(400); echo json_encode(['error' => 'Nombre de modelo no válido']); exit;
+        }
+        $params = [];
+        foreach (['num_ctx', 'temperature', 'top_p', 'top_k', 'repeat_penalty', 'num_predict', 'seed'] as $k) {
+            if (isset($in['parameters'][$k]) && is_numeric($in['parameters'][$k])) $params[$k] = $in['parameters'][$k] + 0;
+        }
+        $body = ['model' => $name, 'from' => $from, 'parameters' => (object)$params, 'stream' => false];
+        if (!empty($in['system'])) $body['system'] = (string)$in['system'];
+    }
+    $ch = curl_init($OLLAMA . ($action === 'show' ? '/api/show' : '/api/create'));
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 120]);
+    $r = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    if ($r === false) { http_response_code(502); echo json_encode(['error' => 'No se pudo conectar con Ollama: ' . curl_error($ch)]); exit; }
+    $j = json_decode($r, true);
+    if ($code >= 400 || !is_array($j) || isset($j['error'])) {
+        http_response_code(502); echo json_encode(['error' => is_array($j) && isset($j['error']) ? (string)$j['error'] : "Ollama respondió HTTP $code"]); exit;
+    }
+    echo $r;
+    exit;
+}

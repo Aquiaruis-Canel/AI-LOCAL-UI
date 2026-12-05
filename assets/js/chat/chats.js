@@ -4,9 +4,9 @@
 // ---- Chats ----
 function newChat() {
   const empty = chats.find(x => x.messages && !x.messages.length); // reutiliza un chat vacío
-  if (empty) { current = empty.id; render(); return; }
+  if (empty) { current = empty.id; applyChatOpts(empty); render(); return; }
   const c = { id: Date.now().toString(), title: 'Nuevo chat', messages: [] };
-  chats.unshift(c); current = c.id; localStorage.setItem('current', current); render();
+  chats.unshift(c); current = c.id; localStorage.setItem('current', current); applyChatOpts(c); render();
 }
 
 async function selectChat(id) {
@@ -17,7 +17,7 @@ async function selectChat(id) {
     try { await loadMessages(c); }
     catch (e) { alert('No se pudo cargar el chat: ' + e.message); return; }
   }
-  current = id; localStorage.setItem('current', id); render();
+  current = id; localStorage.setItem('current', id); applyChatOpts(c); render();
   if (innerWidth <= 700) setSidebar(true);
 }
 

@@ -130,9 +130,9 @@ In `imagegen`, a `model` starting with `lora:` uses LCM-LoRA on that base model 
 
 | Action | Method | Input | Response |
 | --- | --- | --- | --- |
-| `key_list` | GET | — | `{"keys": [{"id", "name", "prefix", "web_search", "model", "created", "last_used", "uses"}]}` |
-| `key_create` | POST | `{name, web_search, model}` | `{"key": "sk-local-…", "id", "model"}`: the full key is **only** returned here |
-| `key_update` | POST | `{id, model}` | `{"ok": true}` |
+| `key_list` | GET | — | `{"keys": [{"id", "name", "prefix", "web_search", "model", "force_model", "json_mode", "created", "last_used", "uses"}]}` |
+| `key_create` | POST | `{name, web_search, model, force_model, json_mode}` | `{"key": "sk-local-…", "id", "model"}`: the full key is **only** returned here |
+| `key_update` | POST | `{id, model?, force_model?, json_mode?}` (only the fields sent are changed) | `{"ok": true}` |
 | `key_delete` | POST | `{id}` | `{"ok": true}` |
 | `key_search_get` | GET | — | `{"provider", "scrape", "google_cx", "searx_url", "has": {"key", "tavily_key", "google_key"}}`: never returns the keys |
 | `key_search_save` | POST | `{provider, scrape, google_cx, searx_url, key, tavily_key, google_key, clear_keys}` | `{"ok": true}`: an empty key keeps the previous one |
@@ -166,6 +166,8 @@ Extras of this API:
 | `web_sources` in the response | Without streaming: `[{"title", "url"}]` of the sources used. |
 | `X-Web-Sources` header | URLs consulted (also with streaming). |
 | Key with an assigned model | `model` is optional; asking for another one returns **403**. |
+| Key with «Forzar modelo» (Force model) | The assigned model is always used, whatever model the program asks for (for games or apps with a hard-coded model, such as `gpt-3.5-turbo`). Only with an assigned model. |
+| Key with «JSON» | If the request has no `response_format`, `{"type": "json_object"}` is added: Ollama forces the model to return a valid JSON object. |
 
 Errors in OpenAI format: `{"error": {"message", "type", "code"}}` (401 missing or invalid key, 403 not allowed, 404 unknown route).
 
@@ -190,3 +192,10 @@ curl http://127.0.0.1:8765/api.php/v1/chat/completions \
   -H "Authorization: Bearer sk-local-…" -H "Content-Type: application/json" \
   -d '{"model": "qwen3:8b", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
+
+## Model commands, MCP and Python (v2)
+
+- `POST ?action=show` — `{model}` → model details (`/api/show`).
+- `POST ?action=create_model` — `{model, from, parameters, system?}` → creates a model with `/api/create` (known numeric parameters only).
+- `mcp_get`, `mcp_save`, `mcp_tools`, `mcp_call` — MCP server config and use (`{server, tool, arguments}` for `mcp_call`). `localhost` only, with the `X-IA-Local: 1` header.
+- `POST ?action=fs_run` — `{root, script | code, args?, timeout?}` → runs Python in the folder and returns `{result, summary, error}`. `localhost` only, with the `X-IA-Local: 1` header.

@@ -8,7 +8,7 @@ It runs in two ways with the same code:
 | Mode | Web server | Window | Data |
 | --- | --- | --- | --- |
 | **XAMPP** (development) | XAMPP's Apache + PHP | Any browser | `data/ia_local.sqlite` and `galeria/` inside the project |
-| **Desktop app** (`.exe`) | Portable PHP (`php -S`) + `desktop/router.php` | Electron | `%APPDATA%\Local AI UI\data` |
+| **Desktop app** (`.exe`) | Portable PHP (several `php -S` behind a Node proxy) + `desktop/router.php` | Electron | `%APPDATA%\Local AI UI\data` (Linux: `~/.config/Local AI UI/data`) |
 
 ## Overview
 
@@ -118,6 +118,6 @@ Each optional step is explained in [features.md](features.md).
 | One file per topic in `assets/js/chat/` | Small, easy-to-find files without build tools. |
 | SQLite instead of MySQL | One file, no server: essential for the `.exe`. Old data can be imported with `server/tools/importar-mysql.php`. |
 | Libraries in `assets/vendor/` | Work offline and keep the `.exe` independent of any CDN. |
-| PHP's built-in server (`php -S`) in the `.exe` | Avoids bundling Apache. Trade-off: on Windows it handles one request at a time. |
+| PHP's built-in server (`php -S`) in the `.exe` | Avoids bundling Apache. Since each `php -S` handles one request at a time (on Windows it doesn't support `PHP_CLI_SERVER_WORKERS`), 4 are started and Electron spreads the requests among them: a model download or a long answer doesn't block everything else. |
 | The AI doesn't write to the project folder | Local models make more mistakes; reading is useful and risk-free. |
 | Text-based SEARCH/REPLACE edits | Work with any model (no *tool calling* needed) and save tokens compared to rewriting the file. |

@@ -115,6 +115,7 @@ async function send(override) {
   const noThink = !!override?.noThink;
   const files = gen ? [] : (override ? override.files : pending);
   if (!text && !files.length) return;
+  if (!override && !files.length && await runCommand(text)) { $('input').value = ''; $('input').style.height = 'auto'; $('cmdMenu').hidden = true; return; }
   if (!override && !confirmImages(files)) return;
   const c = getChat();
   if (!c) return; // la app aún está arrancando (init() no ha terminado de cargar los chats)
@@ -189,27 +190,33 @@ async function send(override) {
   }
 }
     // Carpeta del proyecto: herramientas de solo lectura si el modelo las admite
-    const useTools = !!c.folder && toolsOk(model);
-    if (c.folder && !useTools) reply.content += '⚠ ' + t(`${model} no admite herramientas, así que no puede consultar la carpeta. Elige un modelo marcado con «herramientas».`) + '\n\n';
-    const sys = [c.system, memSys(), webSys, ff.sys, useTools ? folderSys(c, await folderTree(c, controller.signal)) : '', c.messages.length === 2 ? TITLE_SYS : ''].filter(Boolean).join('\n\n');
+    const mcpT = mcpActiveTools();
+    const useTools = (!!c.folder || mcpT.length > 0) && toolsOk(model);
+    if (c.folder && !toolsOk(model)) reply.content += '⚠ ' + t(`${model} no admite herramientas, así que no puede consultar la carpeta. Elige un modelo marcado con «herramientas».`) + '\n\n';
+    const sys = [c.system, memSys(), webSys, ff.sys, useTools && c.folder ? folderSys(c, await folderTree(c, controller.signal)) : '', useTools && mcpT.length ? 'Tienes herramientas externas (MCP). Úsalas cuando la petición del usuario se pueda resolver con ellas, en vez de decir que no puedes hacerlo.' : ''].filter(Boolean).join('\n\n');
     if (sys) msgs.unshift({ role: 'system', content: sys });
     // Bucle: el modelo responde o pide herramientas; se ejecutan, se le devuelve el resultado y sigue
     for (let round = 0; ; round++) {
       const start = reply.content.length;
-      const calls = await streamChat({
+      let calls = await streamChat({
         model,
         think: thinkSent,
         num_ctx: useTools ? Math.max(+$('ctx').value, FOLDER_CTX) : +$('ctx').value,
         temperature: +$('temp').value,
+        options: c.opts?.extra,
         messages: msgs,
-        tools: useTools ? FOLDER_TOOLS : undefined,
+        tools: useTools ? [...(c.folder ? folderTools() : []), ...mcpT] : undefined,
       }, reply, bubble, model);
+      if (!calls.length && useTools) { // los modelos pequeños a veces escriben la llamada como texto JSON en vez de usar tool_calls
+        const x = textToolCall(reply.content.slice(start), [...(c.folder ? folderTools() : []), ...mcpT].map(t => t.function.name));
+        if (x) { reply.content = reply.content.slice(0, start) + x.rest; calls = [x.call]; }
+      }
       if (!calls.length || !useTools) break;
       if (round >= FOLDER_ROUNDS) { reply.content += '\n\n⚠ ' + t('Demasiadas consultas seguidas: la IA se detuvo. Pídele que responda con lo que ya leyó.'); break; }
       msgs.push({ role: 'assistant', content: reply.content.slice(start), tool_calls: calls });
       for (const call of calls) {
         const x = await runTool(c, call, controller.signal);
-        (reply.tools ||= []).push({ summary: x.summary, error: !!x.error });
+        (reply.tools ||= []).push({ summary: x.summary, error: !!x.error, mcp: !!x.mcp, detail: x.mcp || x.py ? String(x.result).slice(0, 1500) : undefined });
         paint(bubble, reply);
         msgs.push({ role: 'tool', content: String(x.result).slice(0, 14000), tool_name: call.function?.name });
       }
@@ -235,5 +242,6 @@ async function send(override) {
   controller = null;
   $('send').textContent = genMode ? 'Generar' : 'Enviar'; $('send').classList.remove('stop');
   save(); renderSidebar(); renderMessages();
+  if (c.messages.length === 2 && reply.content) autoTitle(c, model); // sin await: el título aparece cuando esté listo
   refreshLoaded();
 }

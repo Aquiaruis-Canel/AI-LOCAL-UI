@@ -23,7 +23,8 @@ The minified files keep their license notice in the header.
 | [Electron](https://www.electronjs.org) (includes Chromium and Node.js) | 43.7.6 | MIT (Chromium: several, see `LICENSES.chromium.html` in the built program) | `npm install` |
 | [electron-builder](https://www.electron.build) | 26.15.3 | MIT | `npm install` (only for building) |
 | [PHP for Windows](https://windows.php.net) | 8.3.x (NTS, x64) | PHP License 3.01 | `desktop/preparar-php.ps1` |
-| cURL root certificates (`cacert.pem`) | — | MPL-2.0 (Mozilla data) | `desktop/preparar-php.ps1` |
+| [Static PHP for Linux](https://static-php.dev) (static-php-cli, «common» bundle; includes libraries such as OpenSSL, cURL and SQLite) | 8.3.x | PHP License 3.01 (static-php-cli: MIT; each library, its own) | `desktop/preparar-php.sh` |
+| cURL root certificates (`cacert.pem`) | — | MPL-2.0 (Mozilla data) | `desktop/preparar-php.ps1`, `preparar-php.sh` |
 | Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`) | — | Microsoft redistribution license | `desktop/construir.bat` (copied from Windows) |
 
 ## External programs the app uses but doesn't include
